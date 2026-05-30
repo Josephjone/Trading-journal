@@ -1,1 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+<title>Trading Journal</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; color: #1a1a1a; font-size: 14px; }
 
+.app { padding: 12px; max-width: 480px; margin: 0 auto; }
+
+.nav { display: flex; gap: 4px; margin-bottom: 16px; flex-wrap: wrap; background: #fff; border-radius: 12px; padding: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+.nav button { flex: 1; padding: 8px 4px; border-radius: 8px; border: none; background: transparent; color: #666; font-size: 11px; cursor: pointer; font-family: inherit; transition: all 0.15s; }
+.nav button.active { background: #1a1a1a; color: #fff; }
+
+.page { display: none; }
+.page.active { display: block; }
+
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.grid-4 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+
+.metric { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.metric .label { font-size: 10px; color: #999; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 4px; }
+.metric .value { font-size: 20px; font-weight: 600; color: #1a1a1a; }
+.metric .sub { font-size: 10px; color: #bbb; margin-top: 2px; }
+
+.card { background: #fff; border-radius: 12px; padding: 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+.card-title { font-size: 11px; font-weight: 600; color: #999; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+.badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 10px; font-weight: 600; }
+.badge-win { background: #e8f5e9; color: #2e7d32; }
+.badge-loss { background: #ffebee; color: #c62828; }
+.badge-long { background: #e3f2fd; color: #1565c0; }
+.badge-short { background: #fff8e1; color: #e65100; }
+
+.form-group { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.form-group label { font-size: 11px; color: #888; font-weight: 500; }
+.form-group input, .form-group select, .form-group textarea {
+  padding: 10px 12px; border-radius: 8px; border: 1px solid #e0e0e0;
+  background: #fafafa; color: #1a1a1a; font-size: 14px; font-family: inherit; width: 100%;
+}
+.form-group textarea { resize: vertical; min-height: 60px; }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.submit-btn { width: 100%; padding: 14px; background: #1a1a1a; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; margin-top: 8px; font-family: inherit; }
+
+.trade-item { border-bottom: 1px solid #f0f0f0; padding: 10px 0; }
+.trade-item:last-child { border-bottom: none; }
+.trade-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+.trade-token { font-size: 15px; font-weight: 600; }
+.trade-pnl { font-size: 15px; font-weight: 600; }
+.trade-bottom { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.trade-meta { font-size: 10px; color: #999; }
+
+.bar-wrap { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.bar-label { font-size: 12px; color: #333; min-width: 70px; }
+.bar-track { flex: 1; height: 6px; background: #f0f0f0; border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; }
+.bar-stat { font-size: 11px; color: #999; min-width: 55px; text-align: right; }
+
+.token-card { background: #fff; border-radius: 10px; padding: 12px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+.token-name { font-size: 15px; font-weight: 600; }
+.token-stats { font-size: 10px; color: #999; margin-top: 2px; }
+.token-rate { font-size: 20px; font-weight: 700; }
+
+.insight { padding: 10px 14px; border-radius: 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.5; }
+.insight-pos { background: #e8f5e9; border-left: 3px solid #4caf50; color: #1b5e20; }
+.insight-neg { background: #ffebee; border-left: 3px solid #f44336; color: #b71c1c; }
+.insight-neu { background: #e3f2fd; border-left: 3px solid #2196f3; color: #0d47a1; }
+.insight-title { font-weight: 700; margin-bottom: 2px; }
+
+.pnl-pos { color: #2e7d32; }
+.pnl-neg { color: #c62828; }
+
+.empty { text-align: center; padding: 40px 16px; color: #bbb; font-size: 14px; }
+.section-title { font-size: 13px; font-weight: 600; color: #333; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="nav">
+    <button class="active" onclick="showPage('dashboard', this)">📊 Home</button>
+    <button onclick="showPage('log', this)">➕ Log</button>
+    <button onclick="showPage('trades', this)">📋 History</button>
+    <button onclick="showPage('tokens', this)">🪙 Tokens</button>
+    <button onclick="showPage('insights', this)">🧠 Insights</button>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="page-dashboard" class="page active">
+    <div class="grid-4" id="dash-metrics"></div>
+    <div class="card">
+      <div class="card-title">Win / Loss</div>
+      <div style="position:relative;width:100%;height:200px;"><canvas id="wlChart"></canvas></div>
+      <div id="wl-legend" style="display:flex;gap:16px;justify-content:center;margin-top:10px;font-size:12px;color:#666;"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Cumulative P&L</div>
+      <div style="position:relative;width:100%;height:180px;"><canvas id="pnlChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Leverage used</div>
+      <div style="position:relative;width:100%;height:160px;"><canvas id="levChart"></canvas></div>
+    </div>
+  </div>
+
+  <!-- LOG TRADE -->
+  <div id="page-log" class="page">
+    <div class="card">
+      <div class="card-title">Log new trade</div>
+      <div class="form-row">
+        <div class="form-group"><label>Token (e.g. BTC)</label><input type="text" id="f-token" placeholder="BTC" /></div>
+        <div class="form-group"><label>Date</label><input type="date" id="f-date" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Direction</label><select id="f-dir"><option>Long</option><option>Short</option></select></div>
+        <div class="form-group"><label>Outcome</label><select id="f-outcome"><option>Win</option><option>Loss</option></select></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Entry Price ($)</label><input type="number" id="f-entry" placeholder="0.00" step="any" /></div>
+        <div class="form-group"><label>Exit Price ($)</label><input type="number" id="f-exit" placeholder="0.00" step="any" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Leverage (x)</label><input type="number" id="f-leverage" placeholder="1" min="1" /></div>
+        <div class="form-group"><label>Position Size ($)</label><input type="number" id="f-size" placeholder="100" step="any" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Take Profit ($)</label><input type="number" id="f-tp" placeholder="Optional" step="any" /></div>
+        <div class="form-group"><label>Stop Loss ($)</label><input type="number" id="f-sl" placeholder="Optional" step="any" /></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label>Accuracy (0-100)</label><input type="number" id="f-accuracy" placeholder="80" min="0" max="100" /></div>
+        <div class="form-group"><label>Setup Type</label><select id="f-setup"><option>Breakout</option><option>Reversal</option><option>Trend Follow</option><option>Range</option><option>News</option><option>Other</option></select></div>
+      </div>
+      <div class="form-group"><label>Notes</label><textarea id="f-notes" placeholder="What was the setup? Any observations?"></textarea></div>
+      <button class="submit-btn" onclick="logTrade()">Record Trade</button>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div id="page-trades" class="page">
+    <div class="card">
+      <div class="card-title">All trades</div>
+      <div id="trades-list"></div>
+    </div>
+  </div>
+
+  <!-- TOKENS -->
+  <div id="page-tokens" class="page">
+    <div class="section-title">Token performance</div>
+    <div id="token-list"></div>
+    <div class="card" style="margin-top:4px;">
+      <div class="card-title">Success rate by token</div>
+      <div id="token-bars"></div>
+    </div>
+  </div>
+
+  <!-- INSIGHTS -->
+  <div id="page-insights" class="page">
+    <div class="section-title">Your strengths &amp; weaknesses</div>
+    <div id="insights-list"></div>
+    <div class="card" style="margin-top:8px;">
+      <div class="card-title">Best setup type</div>
+      <div id="setup-bars"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Long vs Short</div>
+      <div id="dir-stats"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Accuracy distribution</div>
+      <div style="position:relative;width:100%;height:180px;"><canvas id="accChart"></canvas></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let trades = JSON.parse(localStorage.getItem('tj_trades') || '[]');
+function save() { localStorage.setItem('tj_trades', JSON.stringify(trades)); }
+
+let wlC, pnlC, levC, accC;
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  btn.classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'trades') renderTrades();
+  if (name === 'tokens') renderTokens();
+  if (name === 'insights') renderInsights();
+}
+
+function calcPnl(t) {
+  if (!t.entry || !t.exit || !t.size) return null;
+  const pct = t.direction === 'Long' ? (t.exit - t.entry) / t.entry : (t.entry - t.exit) / t.entry;
+  return pct * t.size * (t.leverage || 1);
+}
+
+function calcAccuracy(t) {
+  if (t.accuracy !== '' && t.accuracy != null) return parseFloat(t.accuracy);
+  if (!t.entry || !t.tp || !t.sl) return null;
+  const reached = t.direction === 'Long'
+    ? Math.abs(t.exit - t.entry) / Math.abs(t.tp - t.entry)
+    : Math.abs(t.entry - t.exit) / Math.abs(t.entry - t.tp);
+  return Math.min(100, Math.round(reached * 100));
+}
+
+function logTrade() {
+  const token = document.getElementById('f-token').value.trim().toUpperCase();
+  if (!token) { alert('Please enter a token name.'); return; }
+  const t = {
+    id: Date.now(),
+    token,
+    date: document.getElementById('f-date').value || new Date().toISOString().slice(0,10),
+    direction: document.getElementById('f-dir').value,
+    outcome: document.getElementById('f-outcome').value,
+    entry: parseFloat(document.getElementById('f-entry').value) || null,
+    exit: parseFloat(document.getElementById('f-exit').value) || null,
+    leverage: parseFloat(document.getElementById('f-leverage').value) || 1,
+    size: parseFloat(document.getElementById('f-size').value) || null,
+    tp: parseFloat(document.getElementById('f-tp').value) || null,
+    sl: parseFloat(document.getElementById('f-sl').value) || null,
+    accuracy: document.getElementById('f-accuracy').value,
+    setup: document.getElementById('f-setup').value,
+    notes: document.getElementById('f-notes').value,
+  };
+  trades.unshift(t);
+  save();
+  ['f-token','f-entry','f-exit','f-leverage','f-size','f-tp','f-sl','f-accuracy','f-notes'].forEach(id => document.getElementById(id).value = '');
+  alert('Trade logged! ✅');
+  showPage('dashboard', document.querySelector('.nav button'));
+}
+
+function renderDashboard() {
+  const wins = trades.filter(t => t.outcome === 'Win').length;
+  const losses = trades.filter(t => t.outcome === 'Loss').length;
+  const total = trades.length;
+  const wr = total ? ((wins / total) * 100).toFixed(1) : '—';
+  const allPnl = trades.map(calcPnl).filter(v => v !== null);
+  const totalPnl = allPnl.reduce((a, b) => a + b, 0);
+  const accs = trades.map(calcAccuracy).filter(v => v !== null);
+  const avgAcc = accs.length ? (accs.reduce((a,b)=>a+b,0)/accs.length).toFixed(1) : '—';
+  const avgLev = total ? (trades.reduce((a,t)=>a+(t.leverage||1),0)/total).toFixed(1) : '—';
+
+  document.getElementById('dash-metrics').innerHTML = `
+    <div class="metric"><div class="label">Win Rate</div><div class="value">${wr}${wr!=='—'?'%':''}</div><div class="sub">${wins}W / ${losses}L</div></div>
+    <div class="metric"><div class="label">Total P&L</div><div class="value ${totalPnl>=0?'pnl-pos':'pnl-neg'}">${totalPnl>=0?'+':''}$${totalPnl.toFixed(0)}</div><div class="sub">${total} trades</div></div>
+    <div class="metric"><div class="label">Avg Accuracy</div><div class="value">${avgAcc}${avgAcc!=='—'?'%':''}</div><div class="sub">on-point</div></div>
+    <div class="metric"><div class="label">Avg Leverage</div><div class="value">${avgLev}${avgLev!=='—'?'x':''}</div><div class="sub">avg used</div></div>
+  `;
+
+  if (wlC) wlC.destroy();
+  wlC = new Chart(document.getElementById('wlChart'), {
+    type: 'doughnut',
+    data: { labels: ['Win','Loss'], datasets: [{ data: [wins||0.001, losses||0.001], backgroundColor: ['#4caf50','#f44336'], borderWidth: 0 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, cutout: '65%' }
+  });
+  document.getElementById('wl-legend').innerHTML = `
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#4caf50;display:inline-block;"></span>Win ${wins}</span>
+    <span style="display:flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#f44336;display:inline-block;"></span>Loss ${losses}</span>
+  `;
+
+  const sorted = [...trades].sort((a,b)=>a.date.localeCompare(b.date));
+  let cum = 0;
+  const cumData = sorted.map(t => { const p = calcPnl(t); if(p!==null) cum+=p; return parseFloat(cum.toFixed(2)); });
+  if (pnlC) pnlC.destroy();
+  pnlC = new Chart(document.getElementById('pnlChart'), {
+    type: 'line',
+    data: { labels: sorted.map(t=>t.date), datasets: [{ data: cumData, borderColor:'#2196f3', backgroundColor:'rgba(33,150,243,0.08)', fill:true, tension:0.4, pointRadius:3 }] },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{ticks:{font:{size:9}},grid:{display:false}}, y:{ticks:{callback:v=>'$'+v.toFixed(0),font:{size:9}}} } }
+  });
+
+  const levBuckets = {'1x':[1,1],'2-5x':[2,5],'6-10x':[6,10],'11-25x':[11,25],'25x+':[26,999]};
+  const levCounts = Object.keys(levBuckets).map(k=>trades.filter(t=>t.leverage>=levBuckets[k][0]&&t.leverage<=levBuckets[k][1]).length);
+  if (levC) levC.destroy();
+  levC = new Chart(document.getElementById('levChart'), {
+    type:'bar',
+    data:{ labels:Object.keys(levBuckets), datasets:[{ data:levCounts, backgroundColor:'#7c4dff', borderRadius:4 }] },
+    options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{ticks:{font:{size:9}},grid:{display:false}}, y:{ticks:{stepSize:1,font:{size:9}}} } }
+  });
+}
+
+function renderTrades() {
+  const el = document.getElementById('trades-list');
+  if (!trades.length) { el.innerHTML = '<div class="empty">No trades yet. Tap ➕ Log to add your first trade!</div>'; return; }
+  el.innerHTML = trades.map(t => {
+    const pnl = calcPnl(t);
+    const acc = calcAccuracy(t);
+    return `<div class="trade-item">
+      <div class="trade-top">
+        <span class="trade-token">${t.token}</span>
+        <span class="trade-pnl ${pnl!==null?(pnl>=0?'pnl-pos':'pnl-neg'):''}">${pnl!==null?(pnl>=0?'+':'')+'$'+pnl.toFixed(1):'—'}</span>
+      </div>
+      <div class="trade-bottom">
+        <span class="badge badge-${t.direction==='Long'?'long':'short'}">${t.direction}</span>
+        <span class="badge badge-${t.outcome==='Win'?'win':'loss'}">${t.outcome}</span>
+        <span class="trade-meta">${t.leverage}x · ${acc!==null?acc+'% acc':'no acc'} · ${t.date}</span>
+      </div>
+      ${t.notes?`<div style="font-size:11px;color:#aaa;margin-top:4px;">${t.notes}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function renderTokens() {
+  const tokenMap = {};
+  trades.forEach(t => {
+    if (!tokenMap[t.token]) tokenMap[t.token] = {wins:0,losses:0,pnl:0,count:0};
+    const m = tokenMap[t.token];
+    if (t.outcome==='Win') m.wins++; else m.losses++;
+    const p = calcPnl(t); if(p!==null) m.pnl+=p;
+    m.count++;
+  });
+  const tokens = Object.keys(tokenMap);
+  if (!tokens.length) { document.getElementById('token-list').innerHTML='<div class="empty">No tokens yet.</div>'; document.getElementById('token-bars').innerHTML=''; return; }
+
+  document.getElementById('token-list').innerHTML = tokens.map(tk => {
+    const m = tokenMap[tk];
+    const rate = Math.round(m.wins/m.count*100);
+    const pnlStr = m.pnl>=0?'+$'+m.pnl.toFixed(0):'-$'+Math.abs(m.pnl).toFixed(0);
+    return `<div class="token-card">
+      <div><div class="token-name">${tk}</div><div class="token-stats">${m.wins}W / ${m.losses}L · ${m.count} trades · <span class="${m.pnl>=0?'pnl-pos':'pnl-neg'}">${pnlStr}</span></div></div>
+      <div class="token-rate" style="color:${rate>=50?'#2e7d32':'#c62828'}">${rate}%</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('token-bars').innerHTML = tokens.sort((a,b)=>{
+    const rA=tokenMap[a].wins/tokenMap[a].count, rB=tokenMap[b].wins/tokenMap[b].count; return rB-rA;
+  }).map(tk => {
+    const m=tokenMap[tk]; const rate=Math.round(m.wins/m.count*100);
+    const color=rate>=60?'#4caf50':rate>=40?'#ff9800':'#f44336';
+    return `<div class="bar-wrap"><span class="bar-label">${tk}</span><div class="bar-track"><div class="bar-fill" style="width:${rate}%;background:${color};"></div></div><span class="bar-stat">${rate}% · ${m.count}t</span></div>`;
+  }).join('');
+}
+
+function renderInsights() {
+  const el = document.getElementById('insights-list');
+  if (!trades.length) { el.innerHTML='<div class="empty">Log trades to see insights.</div>'; return; }
+  const wins=trades.filter(t=>t.outcome==='Win').length, total=trades.length, wr=wins/total;
+  const insights=[];
+  if(wr>=0.6) insights.push({cls:'insight-pos',title:'Strong win rate',body:`${Math.round(wr*100)}% win rate — you are picking setups well.`});
+  else if(wr<0.4) insights.push({cls:'insight-neg',title:'Win rate needs work',body:`${Math.round(wr*100)}% win rate — review your entry conditions.`});
+  else insights.push({cls:'insight-neu',title:'Balanced win rate',body:`${Math.round(wr*100)}% — decent, but focus on improving your R:R ratio.`});
+
+  const accs=trades.map(calcAccuracy).filter(v=>v!==null);
+  if(accs.length){
+    const avg=accs.reduce((a,b)=>a+b,0)/accs.length;
+    if(avg>=75) insights.push({cls:'insight-pos',title:'Sharp entry accuracy',body:`${avg.toFixed(0)}% average accuracy — your timing is on point.`});
+    else if(avg<50) insights.push({cls:'insight-neg',title:'Entry accuracy is low',body:`${avg.toFixed(0)}% average — you are entering too early or too late.`});
+    else insights.push({cls:'insight-neu',title:'Moderate accuracy',body:`${avg.toFixed(0)}% — room to improve with tighter setups.`});
+  }
+
+  const highLev=trades.filter(t=>t.leverage>20);
+  if(highLev.length>trades.length*0.3) insights.push({cls:'insight-neg',title:'Risky leverage',body:`${Math.round(highLev.length/trades.length*100)}% of trades use 20x+ leverage. High liquidation risk.`});
+  else if(!highLev.length) insights.push({cls:'insight-pos',title:'Controlled leverage',body:'You keep leverage sensible — great for protecting your capital.'});
+
+  const lWr=trades.filter(t=>t.direction==='Long'&&t.outcome==='Win').length/(trades.filter(t=>t.direction==='Long').length||1);
+  const sWr=trades.filter(t=>t.direction==='Short'&&t.outcome==='Win').length/(trades.filter(t=>t.direction==='Short').length||1);
+  if(trades.filter(t=>t.direction==='Long').length>2&&trades.filter(t=>t.direction==='Short').length>2){
+    if(lWr>sWr+0.2) insights.push({cls:'insight-pos',title:'Better at longs',body:`${Math.round(lWr*100)}% long vs ${Math.round(sWr*100)}% short win rate.`});
+    else if(sWr>lWr+0.2) insights.push({cls:'insight-pos',title:'Better at shorts',body:`${Math.round(sWr*100)}% short vs ${Math.round(lWr*100)}% long win rate.`});
+  }
+
+  el.innerHTML=insights.map(i=>`<div class="insight ${i.cls}"><div class="insight-title">${i.title}</div>${i.body}</div>`).join('');
+
+  const setupMap={};
+  trades.forEach(t=>{if(!setupMap[t.setup])setupMap[t.setup]={wins:0,count:0};if(t.outcome==='Win')setupMap[t.setup].wins++;setupMap[t.setup].count++;});
+  document.getElementById('setup-bars').innerHTML=Object.keys(setupMap).map(s=>{
+    const rate=Math.round(setupMap[s].wins/setupMap[s].count*100);
+    const color=rate>=60?'#4caf50':rate>=40?'#ff9800':'#f44336';
+    return `<div class="bar-wrap"><span class="bar-label" style="font-size:11px;">${s}</span><div class="bar-track"><div class="bar-fill" style="width:${rate}%;background:${color};"></div></div><span class="bar-stat">${rate}%</span></div>`;
+  }).join('');
+
+  const lCount=trades.filter(t=>t.direction==='Long').length, sCount=trades.filter(t=>t.direction==='Short').length;
+  document.getElementById('dir-stats').innerHTML=`
+    <div class="bar-wrap"><span class="bar-label">Long</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(lWr*100)}%;background:#2196f3;"></div></div><span class="bar-stat">${Math.round(lWr*100)}% · ${lCount}t</span></div>
+    <div class="bar-wrap"><span class="bar-label">Short</span><div class="bar-track"><div class="bar-fill" style="width:${Math.round(sWr*100)}%;background:#ff9800;"></div></div><span class="bar-stat">${Math.round(sWr*100)}% · ${sCount}t</span></div>
+  `;
+
+  const buckets=[[0,25],[25,50],[50,75],[75,100]];
+  const counts=buckets.map(([lo,hi])=>accs.filter(a=>a>=lo&&a<(hi===100?101:hi)).length);
+  if(accC) accC.destroy();
+  accC=new Chart(document.getElementById('accChart'),{
+    type:'bar',
+    data:{labels:['0–25%','25–50%','50–75%','75–100%'],datasets:[{data:counts,backgroundColor:['#f44336','#ff9800','#2196f3','#4caf50'],borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:9}},grid:{display:false}},y:{ticks:{stepSize:1,font:{size:9}}}}}
+  });
+}
+
+document.getElementById('f-date').value = new Date().toISOString().slice(0,10);
+renderDashboard();
+</script>
+</body>
+</html>
